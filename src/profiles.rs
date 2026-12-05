@@ -228,7 +228,13 @@ pub fn check(p: &Profile, s: &Stats, seconds_live: f64) -> Vec<Violation> {
         v("keyframe-schedule", Level::Error, m);
     }
     if let Some(sps) = &s.video.sps {
-        if p.max_width.is_some_and(|w| sps.width > w) || p.max_height.is_some_and(|h| sps.height > h) {
+        // a size class, either way up: a portrait 1080x1920 is as big as a landscape 1920x1080
+        let (long, short) = (sps.width.max(sps.height), sps.width.min(sps.height));
+        let (max_long, max_short) = match (p.max_width, p.max_height) {
+            (Some(w), Some(h)) => (Some(w.max(h)), Some(w.min(h))),
+            (w, h) => (w.or(h), w.and(h)),
+        };
+        if max_long.is_some_and(|m| long > m) || max_short.is_some_and(|m| short > m) {
             v("resolution", Level::Error, format!("{}x{} is bigger than {} takes", sps.width, sps.height, p.label));
         }
     }
